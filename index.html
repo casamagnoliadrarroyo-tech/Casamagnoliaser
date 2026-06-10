@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Casa Magnolia POS</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 20px; background: #f9f9f9; }
+        .container { max-width: 350px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 15px; margin-top: 10px; background: #2c3e50; color: white; border: none; border-radius: 8px; font-weight: bold; }
+        .folio-box { margin-top: 20px; font-size: 1.2em; color: #555; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>🌸 Casa Magnolia</h2>
+        <input type="text" id="concepto" placeholder="Nombre del artículo">
+        <input type="number" id="precio" placeholder="Precio $">
+        <button onclick="imprimir()">IMPRIMIR Y ABRIR CAJÓN</button>
+        <div class="folio-box">
+            <p>Ticket #: <span id="folio">1</span></p>
+            <button onclick="reiniciar()" style="background:#e74c3c;">Reiniciar Contador</button>
+        </div>
+    </div>
+
+    <script>
+        let folio = parseInt(localStorage.getItem('folio')) || 1;
+        document.getElementById('folio').innerText = folio;
+
+        function imprimir() {
+            const concepto = document.getElementById('concepto').value;
+            const precio = document.getElementById('precio').value;
+            
+            // Texto del ticket
+            let ticket = `CASA MAGNOLIA\nSERVICIOS Y PAQUETERIA\n--------------------------------\nTicket: ${folio}\nFecha: ${new Date().toLocaleDateString()}\n--------------------------------\n${concepto}\nTotal: $${precio}\n--------------------------------\nGracias por su compra!\n\n\n`;
+            
+            // Comando ESC/POS para abrir cajón (la mayoría de impresoras 58mm/80mm lo aceptan)
+            const openDrawer = new Uint8Array([0x1B, 0x70, 0x00, 0x19, 0xFA]);
+            
+            // Unir el texto del ticket con el comando del cajón
+            let data = new TextEncoder().encode(ticket);
+            let combined = new Uint8Array(data.length + openDrawer.length);
+            combined.set(data);
+            combined.set(openDrawer, data.length);
+
+            navigator.bluetooth.requestDevice({acceptAllDevices: true})
+            .then(device => device.gatt.connect())
+            .then(server => server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb'))
+            .then(service => service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb'))
+            .then(char => char.writeValue(combined))
+            .catch(err => alert("Error: Conecta primero tu impresora en Bluefy"));
+
+            folio++;
+            localStorage.setItem('folio', folio);
+            document.getElementById('folio').innerText = folio;
+        }
+
+        function reiniciar() {
+            if(confirm("¿Reiniciar folio a 1?")) {
+                folio = 1;
+                localStorage.setItem('folio', folio);
+                document.getElementById('folio').innerText = folio;
+            }
+        }
+    </script>
+</body>
+</html>
